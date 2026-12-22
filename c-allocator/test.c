@@ -51,6 +51,17 @@ static void best_picks_the_tightest(void) {
     CHECK(heap_alloc(&h, 190) == tight);
 }
 
+static void small_rest_is_reused(policy how) {
+    heap h;
+    heap_init(&h, memory, sizeof memory, how);
+    char *a = heap_alloc(&h, 48);
+    heap_alloc(&h, 48);                  /* keeps the hole from joining the top */
+    CHECK(heap_free(&h, a));
+    CHECK(heap_alloc(&h, 16) == a);      /* 64-byte hole, 32 bytes are needed */
+    CHECK(heap_alloc(&h, 16) == a + 32); /* the 32 bytes left over were split off */
+    CHECK(heap_check(&h));
+}
+
 /* Random work. Each live block is filled with its own byte, so any overlap shows up. */
 static void random_work(policy how, unsigned seed) {
     enum { SLOTS = 300 };
@@ -81,6 +92,7 @@ int main(void) {
     for (policy how = FIRST_FIT; how <= SIZE_CLASSES; how++) {
         by_hand(how);
         misuse(how);
+        small_rest_is_reused(how);
         for (unsigned seed = 1; seed <= 5; seed++) random_work(how, seed);
         printf("ok %s\n", NAME[how]);
     }
