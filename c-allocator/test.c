@@ -70,6 +70,19 @@ static void fills_to_the_last_byte(policy how) {
     CHECK(heap_check(&h));
 }
 
+/* Two holes of equal size: best fit takes the one freed last (this pins the tie rule). */
+static void best_ties_take_the_newest(void) {
+    heap h;
+    heap_init(&h, memory, sizeof memory, BEST_FIT);
+    char *x = heap_alloc(&h, 200);
+    heap_alloc(&h, 1);
+    char *y = heap_alloc(&h, 200);
+    heap_alloc(&h, 1);
+    heap_free(&h, x);
+    heap_free(&h, y);
+    CHECK(heap_alloc(&h, 100) == y);
+}
+
 /* Random work. Each live block is filled with its own byte, so any overlap shows up. */
 static void random_work(policy how, unsigned seed) {
     enum { SLOTS = 300 };
@@ -97,6 +110,7 @@ static void random_work(policy how, unsigned seed) {
 
 int main(void) {
     best_picks_the_tightest();
+    best_ties_take_the_newest();
     for (policy how = FIRST_FIT; how <= SIZE_CLASSES; how++) {
         by_hand(how);
         misuse(how);
