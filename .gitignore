@@ -1,0 +1,7 @@
+data/
+target/
+build/
+*.o
+*.exe
+__pycache__/
+.env
