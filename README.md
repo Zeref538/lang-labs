@@ -114,6 +114,8 @@ The Java misses were not small: deleting one application could wipe all of them,
 
 The C and C++ tests also run under the address, undefined behaviour and (C++) thread checkers.
 
+A harder round was then written for C and C++, 10 bugs each, one change per run. C caught 7 of 10 at first. The misses were a split that left 32 bytes unused, a request that exactly filled the arena being refused, and a best-fit tie going the other way. Three tests now catch them: 10 of 10. C++ caught 9 of 9 bugs that change any output. The tenth (a read past the end of an empty heap when k = 0) gave the same output in every test run, so it is not counted. Sample: 10 bugs per language, one run each.
+
 ## Limitations
 
 - The allocator handles one thread and never gives memory back to the system. glibc does both, which costs it time.
