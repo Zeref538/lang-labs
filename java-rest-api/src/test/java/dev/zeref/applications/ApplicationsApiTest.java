@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -50,6 +51,23 @@ class ApplicationsApiTest {
 	}
 
 	@Test
+	void keepsWhatWasSentAndSaysWhereItIs() {
+		for (String link : List.of("https://example.com/" + "x".repeat(480), "http://example.com/job")) {
+			var made = post("/applications", "{\"company\":\" Acme \",\"role\":\" AI Intern \",\"link\":\"%s\"}".formatted(link))
+					.expectStatus().isCreated().returnResult(Application.class);
+			var a = http.get().uri(made.getResponseHeaders().getLocation()).exchange().expectStatus().isOk()
+					.expectBody(Application.class).returnResult().getResponseBody();
+			assertThat(List.of(a.company(), a.role(), a.link())).containsExactly("Acme", "AI Intern", link);
+		}
+	}
+
+	/** There is no login, so the shipped settings must keep other computers out. */
+	@Test
+	void onlyThisComputerMayCall(@Value("${server.address}") String address) {
+		assertThat(address).isEqualTo("127.0.0.1");
+	}
+
+	@Test
 	void keepsTheWholeHistory() {
 		var a = add("  Acme ");
 		assertThat(a.company()).isEqualTo("Acme");
@@ -73,7 +91,10 @@ class ApplicationsApiTest {
 		for (Status to : Status.values()) {
 			var a = applications.save(new Application(null, null, "Acme", "Intern", null, from, List.of()));
 			boolean ok = List.of(allowed.getOrDefault(from.name(), "").split(" ")).contains(to.name());
-			move(a, to).expectStatus().isEqualTo(ok ? 200 : 409);
+			var reply = move(a, to).expectStatus().isEqualTo(ok ? 200 : 409);
+			if (!ok) // the error must name every move that would have worked
+				assertThat(reply.returnResult(String.class).getResponseBody()).contains("Allowed next")
+						.contains(allowed.getOrDefault(from.name(), "").split(" "));
 			assertThat(applications.findById(a.id()).orElseThrow().status()).isEqualTo(ok ? to : from);
 		}
 	}
@@ -110,6 +131,9 @@ class ApplicationsApiTest {
 	@Test
 	void refusesTooLongNamesAndUnknownStatus() {
 		post("/applications", "{\"company\":\"%s\",\"role\":\"y\"}".formatted("x".repeat(101))).expectStatus().isBadRequest();
+		post("/applications", "{\"company\":\"x\",\"role\":\"%s\"}".formatted("y".repeat(101))).expectStatus().isBadRequest();
+		post("/applications", "{\"company\":\"x\",\"role\":\"y\",\"link\":\"https://%s\"}".formatted("z".repeat(493)))
+				.expectStatus().isBadRequest();
 		var a = add("x".repeat(100));
 		post("/applications/%d/status".formatted(a.id()), "{\"status\":\"HIRED\"}").expectStatus().isBadRequest();
 		post("/applications/%d/status".formatted(a.id()), "{}").expectStatus().isBadRequest();
@@ -133,6 +157,8 @@ class ApplicationsApiTest {
 		assertThat(list("/applications?status=OFFER")).isEmpty();
 		for (String bad : List.of("size=0", "size=101", "page=-1", "status=NOPE", "size=x"))
 			http.get().uri("/applications?" + bad).exchange().expectStatus().isBadRequest();
+		for (int i = 3; i < 21; i++) add("more");
+		assertThat(list("/applications")).hasSize(20);
 	}
 
 	List<String> list(String uri) {
@@ -154,9 +180,11 @@ class ApplicationsApiTest {
 	@Test
 	void deletesAndSaysWhenNothingIsThere() {
 		var a = add("Acme");
+		var other = add("Other");
 		http.delete().uri("/applications/" + a.id()).exchange().expectStatus().isNoContent();
 		http.get().uri("/applications/" + a.id()).exchange().expectStatus().isNotFound();
 		http.delete().uri("/applications/" + a.id()).exchange().expectStatus().isNotFound();
 		move(a, Status.APPLIED).expectStatus().isNotFound();
+		assertThat(applications.findAll()).containsExactly(other);
 	}
 }

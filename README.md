@@ -98,11 +98,21 @@ Finding the 10 closest of 60,000 [Fashion-MNIST](https://github.com/zalandoresea
 
 The first version used H2. Its default also lost 11 of 12, and even with `WRITE_DELAY=0` it lost a save in repeated runs, so I changed databases.
 
-21 tests go through real HTTP. They cover all 49 pairs of status changes, and 50 people changing one application at the same moment, where exactly 1 wins.
+23 tests, nearly all through real HTTP. They cover all 49 pairs of status changes, and 50 people changing one application at the same moment, where exactly 1 wins.
 
 ### Do the tests catch bugs?
 
-I broke copies of the code on purpose. The tests caught 9 of 9 real bugs in C, 12 of 12 in C++ and 10 of 10 in Java. One C++ bug (a wrong group centre) got through at first, so there is now a test for it. The Java round was run on the H2 version. The C and C++ tests also run under the address, undefined behaviour and (C++) thread checkers.
+I broke copies of the code on purpose. This is what the tests caught:
+
+| Part | First try | After adding tests |
+|---|---|---|
+| C | 9 of 9 | |
+| C++ | 11 of 12 | 12 of 12 |
+| Java | 20 of 30 | 30 of 30 |
+
+The Java misses were not small: deleting one application could wipe all of them, the saved link could vanish, and the API could open itself to the network, all with green tests. A first round of 10 easier bugs had scored 10 of 10. The 10 bugs that got through were then used to write the new tests, so 30 of 30 shows those holes are closed, not that no others exist.
+
+The C and C++ tests also run under the address, undefined behaviour and (C++) thread checkers.
 
 ## Limitations
 
