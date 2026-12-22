@@ -62,6 +62,14 @@ static void small_rest_is_reused(policy how) {
     CHECK(heap_check(&h));
 }
 
+static void fills_to_the_last_byte(policy how) {
+    heap h;
+    heap_init(&h, memory, 4104, how);    /* 4096 bytes after the first word */
+    CHECK(heap_alloc(&h, 4080));         /* exactly the rest of the arena */
+    CHECK(!heap_alloc(&h, 1));
+    CHECK(heap_check(&h));
+}
+
 /* Random work. Each live block is filled with its own byte, so any overlap shows up. */
 static void random_work(policy how, unsigned seed) {
     enum { SLOTS = 300 };
@@ -93,6 +101,7 @@ int main(void) {
         by_hand(how);
         misuse(how);
         small_rest_is_reused(how);
+        fills_to_the_last_byte(how);
         for (unsigned seed = 1; seed <= 5; seed++) random_work(how, seed);
         printf("ok %s\n", NAME[how]);
     }
