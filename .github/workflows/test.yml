@@ -1,0 +1,27 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  c:
+    runs-on: ubuntu-24.04
+    defaults: {run: {working-directory: c-allocator}}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: make test
+      - run: make bench
+  cpp:
+    runs-on: ubuntu-24.04
+    defaults: {run: {working-directory: cpp-benchmark}}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: make test
+      - run: make bench
+  java:
+    runs-on: ubuntu-24.04
+    defaults: {run: {working-directory: java-rest-api}}
+    env: {JAVA_HOME: /usr/lib/jvm/temurin-21-jdk-amd64}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: ./mvnw -q -B package
+      - run: PATH="$JAVA_HOME/bin:$PATH" python3 crash_test.py
